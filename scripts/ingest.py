@@ -1,6 +1,8 @@
-# Ingestion:读 data/docs 里的文件 → chunking → embedding → 上传到 Azure AI Search
-# 运行方式 (在项目根目录): python -m scripts.ingest
-import re
+# 增量 ingestion:比较本地文档和 index,只处理新增/修改/删除的文档。
+# 运行 (项目根目录):
+#   python -m scripts.ingest --dry-run   只打印计划,不改 index
+#   python -m scripts.ingest             真正执行
+import argparse
 import time
 from pathlib import Path
 
@@ -20,16 +22,24 @@ from azure.search.documents.indexes.models import (
 from openai import OpenAI
 
 from app.core.config import settings
-from app.services.chunking import chunk_text
+from app.services.documents import load_documents
+from app.services.sync import apply_sync
 
 EMBEDDING_DIMENSIONS = 1536  # text-embedding-3-small 的 vector 长度
 DOCS_DIR = Path("data/docs")
-BATCH_SIZE = 10  # 每次 request 只发 10 个 chunks,避免超过 TPM 限额
+BATCH_SIZE = 10  # 每次 embedding request 只发 10 个 chunks,避免超过 TPM 限额
 
 
 def build_index() -> SearchIndex:
     fields = [
         SimpleField(name="id", type=SearchFieldDataType.String, key=True),
+        # doc_id 要 filterable,才能按文档查 / 删
+        SimpleField(name="doc_id", type=SearchFieldDataType.String, filterable=True),
+        SearchableField(name="title", type=SearchFieldDataType.String),
+        SimpleField(name="source_path", type=SearchFieldDataType.String),
+        SearchableField(name="section", type=SearchFieldDataType.String),
+        SimpleField(name="last_modified", type=SearchFieldDataType.String),
+        SimpleField(name="content_hash", type=SearchFieldDataType.String),
         SearchableField(name="content", type=SearchFieldDataType.String),
         SearchField(
             name="embedding",
@@ -52,54 +62,73 @@ def build_index() -> SearchIndex:
     )
 
 
-def safe_id(name: str) -> str:
-    # Azure Search 的 key 只允许字母、数字、_ - =
-    return re.sub(r"[^A-Za-z0-9_-]", "-", name)
+class AzureIndexStore:
+    def __init__(self, search: SearchClient, openai: OpenAI) -> None:
+        self._search = search
+        self._openai = openai
 
-
-def embed_all(client: OpenAI, texts: list[str]) -> list[list[float]]:
-    # 分批调用 embedding API。client 已设置 max_retries,遇到 429 会自动等待重试
-    vectors: list[list[float]] = []
-    for start in range(0, len(texts), BATCH_SIZE):
-        batch = texts[start : start + BATCH_SIZE]
-        response = client.embeddings.create(
-            model=settings.azure_openai_embedding_deployment, input=batch
+    def get_doc_hashes(self) -> dict[str, str]:
+        # 以 index 为准:读出每个 chunk 的 doc_id 和 content_hash
+        hashes: dict[str, str] = {}
+        results = self._search.search(
+            search_text="*", select=["doc_id", "content_hash"], top=10000
         )
-        vectors.extend(item.embedding for item in response.data)
-        print(f"Embedded {len(vectors)} / {len(texts)}")
-        time.sleep(1)  # 稍微放慢,避免连续触发 rate limit
-    return vectors
+        for r in results:
+            hashes[r["doc_id"]] = r["content_hash"]
+        return hashes
+
+    def delete_doc(self, doc_id: str) -> int:
+        results = self._search.search(
+            search_text="*", filter=f"doc_id eq '{doc_id}'", select=["id"], top=10000
+        )
+        keys = [{"id": r["id"]} for r in results]
+        if keys:
+            self._search.delete_documents(keys)
+        return len(keys)
+
+    def upload_chunks(self, records: list[dict]) -> int:
+        texts = [r["content"] for r in records]
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), BATCH_SIZE):
+            response = self._openai.embeddings.create(
+                model=settings.azure_openai_embedding_deployment,
+                input=texts[start : start + BATCH_SIZE],
+            )
+            vectors.extend(item.embedding for item in response.data)
+            time.sleep(1)  # 稍微放慢,避免 rate limit
+        documents = [
+            {**r, "embedding": v} for r, v in zip(records, vectors, strict=True)
+        ]
+        result = self._search.upload_documents(documents)
+        return sum(1 for r in result if r.succeeded)
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dry-run", action="store_true", help="只打印计划")
+    args = parser.parse_args()
+
     credential = AzureKeyCredential(settings.azure_search_api_key)
-    index_client = SearchIndexClient(settings.azure_search_endpoint, credential)
-    index_client.create_or_update_index(build_index())
-    print(f"Index '{settings.azure_search_index}' ready")
-
-    chunks: list[tuple[str, str]] = []  # (id, text)
-    for path in sorted(DOCS_DIR.glob("*.md")):
-        text = path.read_text(encoding="utf-8")
-        for i, chunk in enumerate(chunk_text(text)):
-            chunks.append((f"{safe_id(path.stem)}-{i}", chunk))
-    print(f"Prepared {len(chunks)} chunks")
-
-    openai_client = OpenAI(
-        base_url=settings.azure_openai_endpoint,
-        api_key=settings.azure_openai_api_key,
-        max_retries=6,
+    SearchIndexClient(settings.azure_search_endpoint, credential).create_or_update_index(
+        build_index()
     )
-    vectors = embed_all(openai_client, [text for _, text in chunks])
-
-    documents = [
-        {"id": chunk_id, "content": text, "embedding": vector}
-        for (chunk_id, text), vector in zip(chunks, vectors, strict=True)
-    ] # strict=True 确保 chunks 和 vectors 长度一致,否则报错
-    search_client = SearchClient(
-        settings.azure_search_endpoint, settings.azure_search_index, credential
+    store = AzureIndexStore(
+        SearchClient(
+            settings.azure_search_endpoint, settings.azure_search_index, credential
+        ),
+        OpenAI(
+            base_url=settings.azure_openai_endpoint,
+            api_key=settings.azure_openai_api_key,
+            max_retries=6,
+        ),
     )
-    result = search_client.upload_documents(documents)
-    print(f"Uploaded {sum(1 for r in result if r.succeeded)} / {len(documents)}")
+
+    plan = apply_sync(load_documents(DOCS_DIR), store, dry_run=args.dry_run)
+    prefix = "[dry-run] would " if args.dry_run else ""
+    print(f"{prefix}add:       {plan.added}")
+    print(f"{prefix}update:    {plan.updated}")
+    print(f"{prefix}delete:    {plan.deleted}")
+    print(f"unchanged: {plan.unchanged}")
 
 
 if __name__ == "__main__":

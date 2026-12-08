@@ -289,8 +289,3 @@ paying_user
 /users/{user_id}/activate
 
 /items/pro/
-
-Integrated with OpenAPI¶
-All these dependencies, while declaring their requirements, also add parameters, validations, etc. to your path operations.
-
-FastAPI will take care of adding it all to the OpenAPI schema, so that it is shown in the interactive documentation systems.
