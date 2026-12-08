@@ -42,3 +42,31 @@ def test_load_documents_sorted_and_only_markdown(tmp_path: Path) -> None:
     write(tmp_path, "a.md", "# A\nx")
     write(tmp_path, "notes.txt", "ignored")
     assert [d.doc_id for d in load_documents(tmp_path)] == ["a", "b"]
+
+
+def test_allowed_groups_loaded_from_meta_file(tmp_path: Path) -> None:
+    path = write(tmp_path, "a.md", SAMPLE)
+    write(tmp_path, "a.meta.json", '{"allowed_groups": ["staff", "public", "staff"]}')
+    doc = load_document(path)
+    assert doc.allowed_groups == ("public", "staff")
+    records = build_chunk_records(doc)
+    assert all(r["allowed_groups"] == ["public", "staff"] for r in records)
+
+
+def test_missing_meta_file_means_nobody_can_see_the_document(tmp_path: Path) -> None:
+    doc = load_document(write(tmp_path, "a.md", SAMPLE))
+    assert doc.allowed_groups == ()
+
+
+def test_broken_meta_file_fails_closed(tmp_path: Path) -> None:
+    path = write(tmp_path, "a.md", SAMPLE)
+    write(tmp_path, "a.meta.json", "{not valid json")
+    assert load_document(path).allowed_groups == ()
+
+
+def test_changing_only_the_groups_changes_the_hash(tmp_path: Path) -> None:
+    path = write(tmp_path, "a.md", SAMPLE)
+    write(tmp_path, "a.meta.json", '{"allowed_groups": ["public"]}')
+    before = load_document(path).content_hash
+    write(tmp_path, "a.meta.json", '{"allowed_groups": ["staff"]}')
+    assert load_document(path).content_hash != before

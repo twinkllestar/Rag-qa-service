@@ -40,6 +40,12 @@ def build_index() -> SearchIndex:
         SearchableField(name="section", type=SearchFieldDataType.String),
         SimpleField(name="last_modified", type=SearchFieldDataType.String),
         SimpleField(name="content_hash", type=SearchFieldDataType.String),
+                SimpleField(name="content_hash", type=SearchFieldDataType.String),
+        SimpleField(
+            name="allowed_groups",
+            type=SearchFieldDataType.Collection(SearchFieldDataType.String),
+            filterable=True,  # 必须 filterable,检索时才能按组过滤
+        ),
         SearchableField(name="content", type=SearchFieldDataType.String),
         SearchField(
             name="embedding",
