@@ -17,7 +17,7 @@ class FakeOpenAIClient:
 
 
 def make_source() -> Source:
-    return Source(doc_id="doc-1", text="Paris is the capital of France.", score=0.9)
+    return Source(chunk_id="doc-1", text="Paris is the capital of France.", score=0.9)
 
 
 def test_build_prompt_wraps_sources_in_document_tags() -> None:

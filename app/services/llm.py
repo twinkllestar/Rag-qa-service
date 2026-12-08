@@ -29,13 +29,13 @@ class FakeLLM:
     def generate(self, question: str, sources: list[Source]) -> str:
         if not sources:
             return NO_ANSWER
-        return f"Based on {sources[0].doc_id}: {sources[0].text}"
+        return f"Based on {sources[0].chunk_id}: {sources[0].text}"
 
 
 def build_prompt(question: str, sources: list[Source]) -> str:
     # 把 sources 包进标签里,和 question 分开。单独成函数,方便写 unit test
     docs = "\n".join(
-        f'<document id="{s.doc_id}">\n{s.text}\n</document>' for s in sources
+        f'<document id="{s.chunk_id}">\n{s.text}\n</document>' for s in sources
     )
     return f"{docs}\n\nQuestion: {question}"
 
