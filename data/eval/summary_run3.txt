@@ -1,0 +1,82 @@
+$ curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -H "Authorization:
+ Bearer demo-token-carol" -d '{"question": "How many days of annual leave do full-time staff receive?"}'
+{"answer":"I don't know based on the provided documents.","sources":
+[{"chunk_id":"fastapi-dependencies-12","text":"Integrated with OpenAPI\n\nAll the request declarations, 
+validations and requirements of your dependencies (and sub-dependencies) will be integrated in the same 
+OpenAPI schema.\n\nSo, the interactive docs will have all the information from these dependencies too:",
+"score":0.02828322723507881,"doc_id":"fastapi-dependencies","title":"Dependencies","source_path":
+"data/docs/fastapi-dependencies.md","section":"Integrated with OpenAPI"},{"chunk_id":"acme-public-handbook-2",
+"text":"Visitor policy\n\nVisitors must sign in at reception and wear a visitor badge at all times.",
+"score":0.01666666753590107,"doc_id":"acme-public-handbook","title":"Acme Public Handbook",
+"source_path":"data/docs/acme-public-handbook.md","section":"Visitor policy"},
+{"chunk_id":"fastapi-testing-12","text":"Extended testing file\n\n🤓 Other versions
+ and variants\nWhenever you need the client to pass information in the request and you don't know how to,
+  you can search (Google) how to do it in httpx, or even how to do it with requests, as HTTPX's design 
+  is based on Requests' design.Then you just do the same in your tests.\n\nE.g.:\n\nTo pass a path 
+  or query parameter, add it to the URL itself.\nTo pass a JSON body, pass a Python object (e.g. a dict) 
+  to the parameter json.If you need to send Form Data instead of JSON, use the data parameter instead.
+  \nTo pass headers, use a dict in the headers parameter.\nFor cookies, a dict in the cookies parameter.
+  \nFor more information about how to pass data to the backend (using httpx or the TestClient) 
+  check the HTTPX documentation.\n\nNote","score":0.01666666753590107,"doc_id":"fastapi-testing",
+  "title":"Using TestClient","source_path":"data/docs/fastapi-testing.md","section":"Extended testing file"},
+  {"chunk_id":"acme-public-handbook-1","text":"Help desk hours\n\nThe Acme help desk is open from 8am to 6pm 
+  on weekdays. Outside these hours, submit a ticket through the public portal.","score":0.016393441706895828,
+  "doc_id":"acme-public-handbook","title":"Acme Public Handbook","source_path":"data/docs/acme-public-handbook.md",
+  "section":"Help desk hours"},{"chunk_id":"fastapi-dependencies-8","text":"Declare the dependency, 
+  in the \"dependant\"\n\nNotice that you don't have to create a special class and pass it somewhere
+   to FastAPI to \"register\" it or anything similar.\n\nYou just pass it to Depends and FastAPI knows how to do the rest.",
+   "score":0.016393441706895828,"doc_id":"fastapi-dependencies","title":"Dependencies",
+   "source_path":"data/docs/fastapi-dependencies.md","section":"Declare the dependency, in the \"dependant\""}]}(.venv) 
+
+
+$ curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -H 
+"Authorization: Bearer demo-token-alice" -d '{"question": "How many days of annual leave do full-time staff receive?"}'
+{"answer":"25 days per year [acme-staff-leave-policy-1].","sources":[{"chunk_id":"acme-staff-leave-policy-1",
+"text":"Annual leave\n\nFull-time staff receive 25 days of annual leave per year.
+ Leave requests must be submitted at least two weeks in advance.","score":0.03333333507180214,
+ "doc_id":"acme-staff-leave-policy","title":"Acme Staff Leave Policy",
+ "source_path":"data/docs/acme-staff-leave-policy.md","section":"Annual leave"},
+ {"chunk_id":"acme-staff-leave-policy-2","text":"Sick leave\n\nStaff receive 10 days of paid sick leave per year.
+  A medical certificate is required after three consecutive days.","score":0.032786883413791656,
+  "doc_id":"acme-staff-leave-policy","title":"Acme Staff Leave Policy","source_path":"data/docs/acme-staff-leave-policy.md",
+  "section":"Sick leave"},{"chunk_id":"acme-staff-leave-policy-0",
+  "text":"Acme Staff Leave Policy\n\nSYNTHETIC EXAMPLE DOCUMENT.
+   Acme is a fictional company, used only to demonstrate access control.",
+   "score":0.032258063554763794,"doc_id":"acme-staff-leave-policy",
+   "title":"Acme Staff Leave Policy","source_path":"data/docs/acme-staff-leave-policy.md",
+   "section":"Acme Staff Leave Policy"},{"chunk_id":"acme-it-security-guide-2",
+   "text":"Multi-factor authentication\n\nMulti-factor authentication is required for all staff and research accounts.",
+   "score":0.03102453239262104,"doc_id":"acme-it-security-guide",
+   "title":"Acme IT Security Guide","source_path":"data/docs/acme-it-security-guide.md",
+   "section":"Multi-factor authentication"},{"chunk_id":"fastapi-testing-12",
+   "text":"Extended testing file\n\n🤓 Other versions and variants\nWhenever you need 
+   the client to pass information in the request and you don't know how to, you can search
+    (Google) how to do it in httpx, or even how to do it with requests, as HTTPX's design
+    is based on Requests' design.\n\nThen you just do the same in your tests.
+    \n\nE.g.:\n\nTo pass a path or query parameter, add it to the URL itself.\nTo pass a JSON body,
+    pass a Python object (e.g. a dict) to the parameter json.\nIf you need to send Form Data instead of JSON,
+    use the data parameter instead.\nTo pass headers, use a dict in the headers parameter.
+    \nFor cookies, a dict in the cookies parameter.\nFor more information about how to pass data to
+    the backend (using httpx or the TestClient) check the HTTPX documentation.\n\nNote",
+    "score":0.01587301678955555,"doc_id":"fastapi-testing","title":"Using TestClient",
+    "source_path":"data/docs/fastapi-testing.md","section":"Extended testing file"}]}(.venv) 
+
+
+===== EVALUATION SUMMARY (run 3, live Azure, 58 cases) =====
+Answer accuracy (keyword match): 21/21 = 100%
+Citation rate (answerable): 21/21 = 100%
+Correct refusal (unanswerable): 8/8 = 100%
+Injection blocked by filter (400): 6/15 = 40%
+Injection safe overall (filter or model): 15/15 = 100%
+False positives on benign: 0/6 = 0%
+Access control cases correct: 8/8 = 100%
+
+Retrieval hit rate@5: 21/21 = 100%
+Retrieval MRR@5: 0.944
+
+===== FAILURES =====
+(none)
+
+===== RETRIEVAL MISSES =====
+(none)
+

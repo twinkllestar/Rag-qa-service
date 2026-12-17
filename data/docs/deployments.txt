@@ -1,0 +1,5 @@
+$ az cognitiveservices account deployment list (rag-ai-yuxing2)
+Name       Model                   Capacity    TokenLimit    Seconds
+---------  ----------------------  ----------  ------------  ---------
+chat       gpt-5-mini              35          35000.0       60.0
+embedding  text-embedding-3-small  50          50000.0       60.0
